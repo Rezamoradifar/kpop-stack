@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تعامل با قرارداد هوشمند Polygon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+    <style>
+        * { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .dark body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass {
+            background: rgba(30, 30, 50, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .contract-card {
+            transition: all 0.3s ease;
+        }
+
+        .contract-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        input, select, textarea {
+            font-size: 16px !important;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.02);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .status-badge {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <div class="glass rounded-2xl p-6 mb-6 shadow-xl">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-800 dark:text-white mb-2">
+                        🔗 قرارداد Dravon
+                    </h1>
+                    <p class="text-gray-600 dark:text-gray-300">Polygon Network • MLM Smart Contract</p>
+                </div>
+                <button id="connectWallet" class="btn-primary text-white px-6 py-3 rounded-xl font-bold shadow-lg">
+                    اتصال به کیف پول
+                </button>
+            </div>
+
+            <!-- Wallet Info -->
+            <div id="walletInfo" class="mt-4 hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-gray-100 dark:bg-gray-700 p-4 rounded-xl">
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">آدرس کیف پول</p>
+                        <p class="font-mono text-sm text-gray-800 dark:text-white break-all" id="userAddress"></p>
+                    </div>
+                    <div class="bg-gray-100 dark:bg-gray-700 p-4 rounded-xl">
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">شبکه</p>
+                        <p class="font-bold text-gray-800 dark:text-white" id="networkName">
+                            <span class="status-badge inline-block w-2 h-2 bg-green-500 rounded-full ml-2"></span>
+                            Polygon Mainnet
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contract Info -->
+        <div class="glass rounded-2xl p-6 mb-6 shadow-xl">
+            <h2 class="text-xl font-bold text-gray-800 dark:text-white mb-4">📝 اطلاعات قرارداد</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-gray-100 dark:bg-gray-700 p-4 rounded-xl">
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">آدرس قرارداد</p>
+                    <input type="text" id="contractAddress" value="0xf87567a705d074ff944422b515f47e1d8aca0c09" readonly
+                        class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-800 dark:text-white font-mono text-sm">
+                </div>
+                <div class="bg-gray-100 dark:bg-gray-700 p-4 rounded-xl">
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">نوع قرارداد</p>
+                    <p class="text-gray-800 dark:text-white font-bold">Dravon MLM Contract</p>
+                    <a href="https://polygonscan.com/address/0xf87567a705d074ff944422b515f47e1d8aca0c09" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 text-sm hover:underline">
+                        مشاهده در PolygonScan ↗
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="glass rounded-2xl p-6 mb-6 shadow-xl">
+            <h2 class="text-xl font-bold text-gray-800 dark:text-white mb-4">⚡ عملیات سریع</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <button id="quickMainInfo" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-xl font-bold shadow-lg transition">
+                    📊 اطلاعات اصلی
+                </button>
+                <button id="quickUserInfo" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-3 rounded-xl font-bold shadow-lg transition">
+                    👤 اطلاعات کاربر
+                </button>
+                <button id="loadFullContract" class="bg-green-600 hover:bg-green-700 text-white px-4 py-3 rounded-xl font-bold shadow-lg transition">
+                    🔧 بارگذاری کامل قرارداد
+                </button>
+            </div>
+        </div>
+
+        <!-- Read Functions -->
+        <div id="readFunctions" class="glass rounded-2xl p-6 mb-6 shadow-xl hidden">
+            <h2 class="text-xl font-bold text-gray-800 dark:text-white mb-4">📖 توابع خواندن (Read)</h2>
+            <div id="readFunctionsList" class="space-y-3"></div>
+        </div>
+
+        <!-- Write Functions -->
+        <div id="writeFunctions" class="glass rounded-2xl p-6 mb-6 shadow-xl hidden">
+            <h2 class="text-xl font-bold text-gray-800 dark:text-white mb-4">✍️ توابع نوشتن (Write)</h2>
+            <div id="writeFunctionsList" class="space-y-3"></div>
+        </div>
+
+        <!-- Results -->
+        <div id="results" class="glass rounded-2xl p-6 shadow-xl hidden">
+            <div class="flex justify-between items-start mb-4">
+                <h2 class="text-xl font-bold text-gray-800 dark:text-white">📊 نتایج</h2>
+                <button id="clearResults" class="text-sm text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition">
+                    ✕ پاک کردن
+                </button>
+            </div>
+            <div id="resultContent" class="bg-gray-100 dark:bg-gray-700 p-4 rounded-xl">
+                <pre class="whitespace-pre-wrap break-all text-sm text-gray-800 dark:text-white font-mono"></pre>
+            </div>
+        </div>
+
+        <!-- Help Section -->
+        <div class="glass rounded-2xl p-6 mt-6 shadow-xl">
+            <h2 class="text-xl font-bold text-gray-800 dark:text-white mb-4">❓ راهنما</h2>
+            <div class="space-y-3 text-sm text-gray-700 dark:text-gray-300">
+                <div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg">
+                    <p class="font-bold mb-1">🔗 اتصال کیف پول</p>
+                    <p>برای استفاده از توابع نوشتن و مشاهده اطلاعات خود، ابتدا کیف پول MetaMask خود را متصل کنید.</p>
+                </div>
+                <div class="bg-purple-50 dark:bg-purple-900/20 p-3 rounded-lg">
+                    <p class="font-bold mb-1">⚡ عملیات سریع</p>
+                    <p>برای مشاهده سریع اطلاعات اصلی قرارداد و اطلاعات کاربری از دکمه‌های "اطلاعات اصلی" و "اطلاعات کاربر" استفاده کنید.</p>
+                </div>
+                <div class="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">
+                    <p class="font-bold mb-1">🔧 بارگذاری کامل</p>
+                    <p>با کلیک روی "بارگذاری کامل قرارداد" تمام توابع خواندن و نوشتن قرارداد نمایش داده می‌شود.</p>
+                </div>
+                <div class="bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded-lg">
+                    <p class="font-bold mb-1">💰 توابع Payable</p>
+                    <p>برای توابعی که نیاز به ارسال POL/MATIC دارند (مثل Register و Renew)، مقدار را در فیلد "مقدار POL" وارد کنید.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dark mode support
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            if (event.matches) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        });
+
+        let provider;
+        let signer;
+        let contract;
+        let contractAddress;
+        let contractAbi;
+
+        const POLYGON_CHAIN_ID = '0x89'; // 137 in decimal
+        const POLYGONSCAN_API_KEY = 'YourApiKeyToken'; // Users can add their own API key
+        const CONTRACT_ABI = [{"inputs":[{"internalType":"address","name":"_devPool","type":"address"},{"internalType":"contract Dravon","name":"olderVersion","type":"address"}],"stateMutability":"nonpayable","type":"constructor"},{"inputs":[],"name":"AddressAlreadyRegistered","type":"error"},{"inputs":[],"name":"ContractAddressNotAllowed","type":"error"},{"inputs":[],"name":"DirectsFull","type":"error"},{"inputs":[],"name":"InsufficientPOL","type":"error"},{"inputs":[],"name":"InvalidAddress","type":"error"},{"inputs":[],"name":"MaxReached","type":"error"},{"inputs":[],"name":"MaximumPOL","type":"error"},{"inputs":[],"name":"MinimumNodesRequired","type":"error"},{"inputs":[],"name":"NewAddressRegistered","type":"error"},{"inputs":[],"name":"OnlyEOAsAllowed","type":"error"},{"inputs":[],"name":"ReferralDoesNotExist","type":"error"},{"inputs":[],"name":"SameAddress","type":"error"},{"inputs":[],"name":"TimeException","type":"error"},{"inputs":[],"name":"UnsentValue","type":"error"},{"inputs":[],"name":"UserNotRegistered","type":"error"},{"inputs":[],"name":"WrongPOLAmount","type":"error"},{"inputs":[],"name":"ZeroAddressNotAllowed","type":"error"},{"inputs":[{"internalType":"address","name":"userAddr","type":"address"}],"name":"BestReferral","outputs":[{"internalType":"address","name":"refAddr","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"newAddr","type":"address"}],"name":"ChangeWallet","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"uint256","name":"daysAgo","type":"uint256"}],"name":"MainInfo","outputs":[{"internalType":"uint256","name":"userCount_","type":"uint256"},{"internalType":"string","name":"pointValue_","type":"string"},{"internalType":"uint256","name":"dayPoints_","type":"uint256"},{"internalType":"string","name":"dayEntered_","type":"string"},{"internalType":"string","name":"allEntered_","type":"string"},{"internalType":"string","name":"NextPayOut","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"nodes","type":"uint256"}],"name":"PayOut","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"referral","type":"address"}],"name":"Register","outputs":[],"stateMutability":"payable","type":"function"},{"inputs":[],"name":"Renew","outputs":[],"stateMutability":"payable","type":"function"},{"inputs":[{"internalType":"address","name":"userAddr","type":"address"}],"name":"UserInfo","outputs":[{"internalType":"uint256","name":"todayPoints","type":"uint256"},{"internalType":"string","name":"entrance","type":"string"},{"internalType":"string","name":"today","type":"string"},{"internalType":"string","name":"allTime","type":"string"},{"internalType":"string","name":"users","type":"string"},{"internalType":"string","name":"directEarned","type":"string"},{"internalType":"string","name":"rewardEarned","type":"string"},{"internalType":"string","name":"earnable","type":"string"},{"internalType":"string","name":"pointAuthority","type":"string"},{"internalType":"string","name":"safety","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"userAddr","type":"address"},{"internalType":"uint256","name":"fromDaysAgo","type":"uint256"},{"internalType":"uint256","name":"toDaysAgo","type":"uint256"}],"name":"UserInfoByDay","outputs":[{"internalType":"uint256[]","name":"points","type":"uint256[]"},{"internalType":"string[]","name":"directEarn","type":"string[]"},{"internalType":"string[]","name":"rewardEarn","type":"string[]"},{"internalType":"string[]","name":"directFlash","type":"string[]"},{"internalType":"string[]","name":"rewardFlash","type":"string[]"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_pointAuthority","outputs":[{"internalType":"uint256","name":"aut","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"theDay","type":"uint256"},{"internalType":"uint256","name":"","type":"uint256"}],"name":"_rewardReceivers","outputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_totalDirectEarned","outputs":[{"internalType":"uint256","name":"amount","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_totalRewardEarned","outputs":[{"internalType":"uint256","name":"amount","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_userCheckPoints","outputs":[{"internalType":"uint32","name":"counter","type":"uint32"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_userCheckTimestamp","outputs":[{"internalType":"uint256","name":"timestamp","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_userData","outputs":[{"internalType":"uint40","name":"allLeftDirect","type":"uint40"},{"internalType":"uint40","name":"allRightDirect","type":"uint40"},{"internalType":"uint32","name":"allUsersLeft","type":"uint32"},{"internalType":"uint32","name":"allUsersRight","type":"uint32"},{"internalType":"uint32","name":"leftVariance","type":"uint32"},{"internalType":"uint32","name":"rightVariance","type":"uint32"},{"internalType":"uint16","name":"depth","type":"uint16"},{"internalType":"uint8","name":"childs","type":"uint8"},{"internalType":"uint8","name":"isLeftOrRightChild","type":"uint8"},{"internalType":"uint16","name":"entrance","type":"uint16"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_userInfo","outputs":[{"internalType":"uint48","name":"uplineId","type":"uint48"},{"internalType":"uint48","name":"leftDirectId","type":"uint48"},{"internalType":"uint48","name":"rightDirectId","type":"uint48"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_userIsFlashed","outputs":[{"internalType":"bool","name":"status","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"_userPeriodEarnable","outputs":[{"internalType":"uint256","name":"amount","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"userAddr","type":"address"}],"name":"addrToId","outputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"theDay","type":"uint256"}],"name":"allEntered","outputs":[{"internalType":"uint256","name":"amount","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"dayCounter","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"theDay","type":"uint256"}],"name":"dayEntered","outputs":[{"internalType":"uint256","name":"amount","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"day","type":"uint256"}],"name":"dayEveryPointValue","outputs":[{"internalType":"uint256","name":"pointValue","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"theDay","type":"uint256"}],"name":"dayPointValue","outputs":[{"internalType":"uint256","name":"amount","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"theDay","type":"uint256"}],"name":"dayTotalPoints","outputs":[{"internalType":"uint256","name":"points","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"idToAddr","outputs":[{"internalType":"address","name":"userAddr","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"payOutIndex","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"daysAgo","type":"uint256"}],"name":"rewardReceivers","outputs":[{"internalType":"address[]","name":"addr","type":"address[]"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"userAddr","type":"address"}],"name":"userAddrExists","outputs":[{"internalType":"bool","name":"status","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"userAddr","type":"address"}],"name":"userChilds","outputs":[{"internalType":"address","name":"left","type":"address"},{"internalType":"address","name":"right","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"theDay","type":"uint256"}],"name":"userCount","outputs":[{"internalType":"uint256","name":"counter","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint48","name":"userId","type":"uint48"}],"name":"userUp","outputs":[{"internalType":"uint256","name":"upId","type":"uint256"}],"stateMutability":"view","type":"function"},{"stateMutability":"payable","type":"receive"}];
+
+        // Initialize contract automatically
+        function initContract() {
+            contractAddress = document.getElementById('contractAddress').value;
+            if (!provider) {
+                provider = new ethers.providers.JsonRpcProvider('https://polygon-rpc.com/');
+            }
+            contract = new ethers.Contract(contractAddress, CONTRACT_ABI, signer || provider);
+        }
+
+        // Quick Actions
+        document.getElementById('quickMainInfo').addEventListener('click', async () => {
+            initContract();
+            const btn = document.getElementById('quickMainInfo');
+            const originalText = btn.textContent;
+            btn.innerHTML = '<span class="loading"></span> در حال بارگذاری...';
+            btn.disabled = true;
+
+            try {
+                const result = await contract.MainInfo(0);
+                const info = `
+📊 اطلاعات اصلی قرارداد Dravon
+
+👥 تعداد کاربران: ${result.userCount_.toString()}
+💰 ارزش هر امتیاز: ${result.pointValue_}
+📈 امتیازات امروز: ${result.dayPoints_.toString()}
+💵 ورودی امروز: ${result.dayEntered_}
+💎 کل ورودی: ${result.allEntered_}
+⏰ پرداخت بعدی: ${result.NextPayOut}
+                `.trim();
+                showResult(info, 'success');
+            } catch (error) {
+                showResult('خطا در دریافت اطلاعات: ' + error.message, 'error');
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById('quickUserInfo').addEventListener('click', async () => {
+            if (!signer) {
+                showResult('لطفا ابتدا کیف پول خود را متصل کنید', 'error');
+                return;
+            }
+
+            initContract();
+            const btn = document.getElementById('quickUserInfo');
+            const originalText = btn.textContent;
+            btn.innerHTML = '<span class="loading"></span> در حال بارگذاری...';
+            btn.disabled = true;
+
+            try {
+                const address = await signer.getAddress();
+                const result = await contract.UserInfo(address);
+                const info = `
+👤 اطلاعات کاربر
+
+📊 امتیازات امروز: ${result.todayPoints.toString()}
+🎫 ورودی: ${result.entrance}
+📅 امروز: ${result.today}
+📈 کل زمان: ${result.allTime}
+👥 کاربران: ${result.users}
+💰 درآمد مستقیم: ${result.directEarned}
+🎁 پاداش کسب شده: ${result.rewardEarned}
+💵 قابل کسب: ${result.earnable}
+🔑 اختیار امتیاز: ${result.pointAuthority}
+🛡️ ایمنی: ${result.safety}
+                `.trim();
+                showResult(info, 'success');
+            } catch (error) {
+                showResult('خطا در دریافت اطلاعات کاربر: ' + error.message, 'error');
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById('loadFullContract').addEventListener('click', () => {
+            initContract();
+            contractAbi = CONTRACT_ABI;
+            displayFunctions();
+            showResult('قرارداد با موفقیت بارگذاری شد! تمام توابع در زیر نمایش داده می‌شوند.', 'success');
+        });
+
+        // Connect Wallet
+        document.getElementById('connectWallet').addEventListener('click', async () => {
+            if (typeof window.ethereum !== 'undefined') {
+                try {
+                    await window.ethereum.request({ method: 'eth_requestAccounts' });
+                    provider = new ethers.providers.Web3Provider(window.ethereum);
+                    signer = provider.getSigner();
+                    const address = await signer.getAddress();
+
+                    // Check if on Polygon network
+                    const network = await provider.getNetwork();
+                    if (network.chainId !== 137) {
+                        try {
+                            await window.ethereum.request({
+                                method: 'wallet_switchEthereumChain',
+                                params: [{ chainId: POLYGON_CHAIN_ID }],
+                            });
+                        } catch (switchError) {
+                            if (switchError.code === 4902) {
+                                await window.ethereum.request({
+                                    method: 'wallet_addEthereumChain',
+                                    params: [{
+                                        chainId: POLYGON_CHAIN_ID,
+                                        chainName: 'Polygon Mainnet',
+                                        nativeCurrency: { name: 'MATIC', symbol: 'MATIC', decimals: 18 },
+                                        rpcUrls: ['https://polygon-rpc.com/'],
+                                        blockExplorerUrls: ['https://polygonscan.com/']
+                                    }]
+                                });
+                            }
+                        }
+                    }
+
+                    document.getElementById('userAddress').textContent = address;
+                    document.getElementById('walletInfo').classList.remove('hidden');
+                    document.getElementById('connectWallet').textContent = 'متصل شد ✓';
+                    document.getElementById('connectWallet').classList.add('bg-green-600');
+                    document.getElementById('connectWallet').disabled = true;
+
+                    showResult('کیف پول با موفقیت متصل شد!\n\nآدرس: ' + address, 'success');
+                } catch (error) {
+                    showResult('خطا در اتصال به کیف پول: ' + error.message, 'error');
+                }
+            } else {
+                showResult('لطفا MetaMask را نصب کنید!', 'error');
+            }
+        });
+
+
+        function displayFunctions() {
+            const readFunctionsList = document.getElementById('readFunctionsList');
+            const writeFunctionsList = document.getElementById('writeFunctionsList');
+
+            readFunctionsList.innerHTML = '';
+            writeFunctionsList.innerHTML = '';
+
+            const readFunctions = [];
+            const writeFunctions = [];
+
+            contractAbi.forEach(item => {
+                if (item.type === 'function') {
+                    if (item.stateMutability === 'view' || item.stateMutability === 'pure') {
+                        readFunctions.push(item);
+                    } else {
+                        writeFunctions.push(item);
+                    }
+                }
+            });
+
+            if (readFunctions.length > 0) {
+                document.getElementById('readFunctions').classList.remove('hidden');
+                readFunctions.forEach(func => {
+                    readFunctionsList.appendChild(createFunctionCard(func, 'read'));
+                });
+            }
+
+            if (writeFunctions.length > 0) {
+                document.getElementById('writeFunctions').classList.remove('hidden');
+                writeFunctions.forEach(func => {
+                    writeFunctionsList.appendChild(createFunctionCard(func, 'write'));
+                });
+            }
+        }
+
+        function createFunctionCard(func, type) {
+            const card = document.createElement('div');
+            card.className = 'contract-card bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700';
+
+            let html = `
+                <div class="flex justify-between items-start mb-3">
+                    <h3 class="font-bold text-lg text-gray-800 dark:text-white">${func.name}</h3>
+                    <span class="text-xs px-3 py-1 rounded-full ${type === 'read' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' : 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200'}">
+                        ${type === 'read' ? 'خواندن' : 'نوشتن'}
+                    </span>
+                </div>
+            `;
+
+            if (func.inputs && func.inputs.length > 0) {
+                html += '<div class="space-y-2 mb-3">';
+                func.inputs.forEach((input, index) => {
+                    html += `
+                        <div>
+                            <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">
+                                ${input.name || 'پارامتر ' + (index + 1)} (${input.type})
+                            </label>
+                            <input type="text"
+                                class="param-input w-full bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-800 dark:text-white text-base"
+                                data-func="${func.name}"
+                                data-index="${index}"
+                                placeholder="${input.type}">
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+
+            // Add value input for payable functions
+            if (type === 'write' && func.stateMutability === 'payable') {
+                html += `
+                    <div class="mb-3">
+                        <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">
+                            💰 مقدار POL (MATIC)
+                        </label>
+                        <input type="text"
+                            class="value-input w-full bg-yellow-50 dark:bg-yellow-900/20 border-2 border-yellow-400 dark:border-yellow-600 rounded-lg px-3 py-2 text-gray-800 dark:text-white text-base"
+                            placeholder="مثال: 0.1">
+                    </div>
+                `;
+            }
+
+            html += `
+                <button class="call-function w-full btn-primary text-white px-4 py-2 rounded-lg font-bold"
+                    data-func="${func.name}"
+                    data-type="${type}">
+                    ${type === 'read' ? '📖 خواندن' : '✍️ اجرا'}
+                </button>
+            `;
+
+            if (func.outputs && func.outputs.length > 0 && type === 'read') {
+                html += `
+                    <div class="mt-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg hidden result-box" data-func="${func.name}">
+                        <p class="text-xs text-gray-600 dark:text-gray-400 mb-1">نتیجه:</p>
+                        <p class="text-sm text-gray-800 dark:text-white font-mono break-all result-value"></p>
+                    </div>
+                `;
+            }
+
+            card.innerHTML = html;
+
+            card.querySelector('.call-function').addEventListener('click', async (e) => {
+                await callFunction(func, type, card);
+            });
+
+            return card;
+        }
+
+        async function callFunction(func, type, card) {
+            const btn = card.querySelector('.call-function');
+            const originalText = btn.textContent;
+            btn.innerHTML = '<span class="loading"></span> در حال پردازش...';
+            btn.disabled = true;
+
+            try {
+                const inputs = card.querySelectorAll('.param-input');
+                const params = [];
+
+                inputs.forEach(input => {
+                    let value = input.value;
+                    if (value) {
+                        // Try to parse as number or keep as string
+                        if (!isNaN(value) && value !== '') {
+                            value = value.includes('.') ? parseFloat(value) : parseInt(value);
+                        }
+                        params.push(value);
+                    }
+                });
+
+                if (type === 'read') {
+                    const result = await contract[func.name](...params);
+                    const resultBox = card.querySelector('.result-box');
+                    const resultValue = card.querySelector('.result-value');
+
+                    let displayResult = '';
+                    // Handle different types of results
+                    if (Array.isArray(result)) {
+                        displayResult = result.map((r, i) => `[${i}]: ${r.toString()}`).join('\n');
+                    } else if (typeof result === 'object' && result !== null) {
+                        // For struct returns
+                        displayResult = JSON.stringify(result, (key, value) =>
+                            typeof value === 'bigint' ? value.toString() : value
+                        , 2);
+                    } else {
+                        displayResult = result.toString();
+                    }
+
+                    if (resultBox && resultValue) {
+                        resultBox.classList.remove('hidden');
+                        resultValue.textContent = displayResult;
+                    }
+
+                    showResult(`نتیجه ${func.name}:\n\n${displayResult}`, 'success');
+                } else {
+                    if (!signer) {
+                        showResult('لطفا ابتدا کیف پول خود را متصل کنید', 'error');
+                        btn.textContent = originalText;
+                        btn.disabled = false;
+                        return;
+                    }
+
+                    const contractWithSigner = contract.connect(signer);
+
+                    // Check if function is payable and add value if needed
+                    let txOptions = {};
+                    if (func.stateMutability === 'payable') {
+                        const valueInput = card.querySelector('.value-input');
+                        if (valueInput && valueInput.value) {
+                            txOptions.value = ethers.utils.parseEther(valueInput.value);
+                        }
+                    }
+
+                    const tx = await contractWithSigner[func.name](...params, txOptions);
+                    showResult(`تراکنش ارسال شد! Hash: ${tx.hash}\n\nدر حال انتظار برای تایید...`, 'success');
+
+                    const receipt = await tx.wait();
+                    showResult(`✅ تراکنش با موفقیت تایید شد!\n\nHash: ${receipt.transactionHash}\nBlock: ${receipt.blockNumber}\n\nمشاهده در PolygonScan:\nhttps://polygonscan.com/tx/${receipt.transactionHash}`, 'success');
+                }
+            } catch (error) {
+                showResult(`خطا: ${error.message}`, 'error');
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        function showResult(message, type) {
+            const resultsDiv = document.getElementById('results');
+            const resultContent = document.getElementById('resultContent').querySelector('pre');
+
+            resultsDiv.classList.remove('hidden');
+            resultContent.textContent = message;
+
+            if (type === 'error') {
+                resultContent.className = 'whitespace-pre-wrap break-all text-sm text-red-600 dark:text-red-400 font-mono';
+                resultsDiv.querySelector('#resultContent').className = 'bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border-2 border-red-300 dark:border-red-700';
+            } else {
+                resultContent.className = 'whitespace-pre-wrap break-all text-sm text-green-600 dark:text-green-400 font-mono';
+                resultsDiv.querySelector('#resultContent').className = 'bg-green-50 dark:bg-green-900/20 p-4 rounded-xl border-2 border-green-300 dark:border-green-700';
+            }
+
+            // Scroll to results
+            resultsDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // Clear results
+        document.getElementById('clearResults').addEventListener('click', () => {
+            document.getElementById('results').classList.add('hidden');
+        });
+
+        // Check if wallet is already connected on page load
+        async function checkWalletConnection() {
+            if (typeof window.ethereum !== 'undefined') {
+                try {
+                    const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+                    if (accounts.length > 0) {
+                        provider = new ethers.providers.Web3Provider(window.ethereum);
+                        signer = provider.getSigner();
+                        const address = await signer.getAddress();
+
+                        document.getElementById('userAddress').textContent = address;
+                        document.getElementById('walletInfo').classList.remove('hidden');
+                        document.getElementById('connectWallet').textContent = 'متصل شد ✓';
+                        document.getElementById('connectWallet').classList.add('bg-green-600');
+                        document.getElementById('connectWallet').disabled = true;
+                    }
+                } catch (error) {
+                    console.log('Wallet not connected:', error);
+                }
+            }
+        }
+
+        // Auto-initialize on page load
+        window.addEventListener('load', () => {
+            initContract();
+            checkWalletConnection();
+        });
+    </script>
+</body>
+</html>
